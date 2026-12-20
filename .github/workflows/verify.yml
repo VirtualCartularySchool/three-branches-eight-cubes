@@ -1,0 +1,98 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      LEAN_VERSION: 4.35.0
+      LEAN_SHA256: 7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Files match the manifest
+        run: sha256sum -c SHA256SUMS
+
+      # Finite instances only. The general counting formulas are proved on paper.
+      - name: Finite checks
+        run: python3 -B verify.py
+
+      # Section 8, finite instances only. The counts of Theorems 8 and 9 are proved on paper and in Lean.
+      # Formulas (13) to (17) are proved on paper only.
+      - name: Finite checks for section 8
+        run: python3 -B verify_supplement.py
+
+      - name: Finite checks of prime-factor regions and exit times for section 8
+        run: python3 -B verify_regions.py
+
+      # Section 9, finite instances only. Theorem 11 is proved on paper and, in general_dimension, in Lean with Mathlib.
+      # This workflow does not build general_dimension; see general_dimension/README.md.
+      # The appendix has no finite checks. Its Lean project, three_readings, uses Mathlib and is not built here;
+      # see three_readings/README.md.
+      - name: Finite checks for section 9
+        run: python3 -B verify_dimensions.py
+
+      - name: Install Lean, pinned by version and digest
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o lean.tar.zst "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst"
+          echo "${LEAN_SHA256}  lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          echo "$RUNNER_TEMP/lean-${LEAN_VERSION}-linux/bin" >> "$GITHUB_PATH"
+
+      - name: Compile with warnings as errors and compare the axiom report
+        run: |
+          set -euo pipefail
+          lean --version
+          lean -DwarningAsError=true -o ThreeBranches.olean ThreeBranches.lean > AXIOMS_INDEPENDENT.txt
+          diff -u AXIOMS.txt AXIOMS_INDEPENDENT.txt
+
+      - name: Replay through the Lean kernel
+        run: |
+          set -euo pipefail
+          LEAN_PATH=. leanchecker --verbose ThreeBranches
+          LEAN_PATH=. leanchecker --fresh --verbose ThreeBranches
+
+      - name: Section 8, compile with warnings as errors and compare the axiom report
+        run: |
+          set -euo pipefail
+          lean -DwarningAsError=true -o ThreeBranchesSupplement.olean ThreeBranchesSupplement.lean > AXIOMS_section8_INDEPENDENT.txt
+          LEAN_PATH=. lean -DwarningAsError=true -o ThreeBranchesSupplementBridge.olean ThreeBranchesSupplementBridge.lean >> AXIOMS_section8_INDEPENDENT.txt
+          diff -u AXIOMS_section8.txt AXIOMS_section8_INDEPENDENT.txt
+
+      - name: Section 8, replay through the Lean kernel
+        run: |
+          set -euo pipefail
+          for m in ThreeBranchesSupplement ThreeBranchesSupplementBridge; do
+            LEAN_PATH=. leanchecker --verbose "$m"
+            LEAN_PATH=. leanchecker --fresh --verbose "$m"
+          done
+
+      - name: Section 8, axioms of every declaration and the table of counts
+        run: |
+          set -euo pipefail
+          LEAN_PATH=. lean AxiomAudit.lean | tee AXIOM_AUDIT_INDEPENDENT.txt
+          grep -qF 'axioms other than propext, Classical.choice, Quot.sound: []' AXIOM_AUDIT_INDEPENDENT.txt
+          LEAN_PATH=. lean ThreeBranchesSupplementCheck.lean > lean_table_INDEPENDENT.txt
+          diff -u lean_table.txt lean_table_INDEPENDENT.txt
+
+      - name: No placeholders or unsafe declarations
+        run: |
+          if grep -nE '(^|[^[:alnum:]_])(sorry|admit|axiom|native_decide|implemented_by)([^[:alnum:]_]|$)|@[[]extern|(^|[[:space:]])(unsafe|opaque)[[:space:]]' ThreeBranches.lean ThreeBranchesSupplement.lean ThreeBranchesSupplementBridge.lean; then
+            echo "Possible proof hole or unsafe declaration"
+            exit 1
+          fi

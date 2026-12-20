@@ -1,0 +1,7 @@
+*.olean
+*_INDEPENDENT.txt
+__pycache__/
+general_dimension/.lake/
+general_dimension/logs/
+three_readings/.lake/
+three_readings/logs/

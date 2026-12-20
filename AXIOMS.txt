@@ -1,0 +1,16 @@
+'ThreeBranches.eight_distinct_incident_cube_choices' depends on axioms: [propext, Quot.sound]
+'ThreeBranches.venn_cube_list_exact' depends on axioms: [propext, Quot.sound]
+'ThreeBranches.venn_memberships_determine_region' does not depend on any axioms
+'ThreeBranches.venn_signature_roundtrip' does not depend on any axioms
+'ThreeBranches.venn_cube_roundtrip' depends on axioms: [propext, Quot.sound]
+'ThreeBranches.venn_regions_distinct_cubes' depends on axioms: [propext, Quot.sound]
+'ThreeBranches.venn_regions_cover_all_incident_cubes' depends on axioms: [propext, Quot.sound]
+'ThreeBranches.eight_distinct_venn_regions' does not depend on any axioms
+'ThreeBranches.endpoints_equal' does not depend on any axioms
+'ThreeBranches.not_associative_of_distinct' does not depend on any axioms
+'ThreeBranches.diff_eq_iff_shift' depends on axioms: [propext, Quot.sound]
+'ThreeBranches.diff_sum' depends on axioms: [propext, Quot.sound]
+'ThreeBranches.normal_coordinates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ThreeBranches.canonical_unique' depends on axioms: [propext, Quot.sound]
+'ThreeBranches.normalization_sum_assoc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ThreeBranches.eight_distinct_choices' does not depend on any axioms
